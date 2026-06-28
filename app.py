@@ -25,18 +25,18 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 # 14 Official School Election Positions
 POSITIONS = [
     "SPL",
-    "Sports Secretary",
-    "Cultural Secretary",
-    "House Captain – Coral",
-    "House Captain – Jade",
-    "House Captain – Topaz",
-    "House Captain – Sapphire",
     "ASPL",
+    "Sports Secretary",
     "Assistant Sports Secretary",
+    "Cultural Secretary",
     "Assistant Cultural Secretary",
+    "House Captain – Coral",
     "House Vice Captain – Coral",
+    "House Captain – Jade",
     "House Vice Captain – Jade",
+    "House Captain – Topaz",
     "House Vice Captain – Topaz",
+    "House Captain – Sapphire",
     "House Vice Captain – Sapphire"
 ]
 
@@ -70,7 +70,7 @@ def index():
 def vote_page():
     try:
         # Fetch all candidates
-        candidates = database.execute_read("SELECT * FROM candidates ORDER BY name ASC")
+        candidates = database.execute_read("SELECT * FROM candidates1 ORDER BY name ASC")
         
         # Group candidates by position
         candidates_by_position = {pos: [] for pos in POSITIONS}
@@ -111,13 +111,13 @@ def submit_vote():
         with conn.cursor() as cur:
             for cand_id, position in selected_candidate_ids:
                 # Security sanity check: verify candidate ID exists and is running for correct position
-                cur.execute("SELECT id FROM candidates WHERE id = %s AND position = %s", (cand_id, position))
+                cur.execute("SELECT id FROM candidates1 WHERE id = %s AND position = %s", (cand_id, position))
                 if not cur.fetchone():
                     raise ValueError(f"Invalid candidate election selection for position: {position}")
 
                 # Insert the vote
                 cur.execute(
-                    "INSERT INTO votes (candidate_id, position) VALUES (%s, %s)",
+                    "INSERT INTO votes1 (candidate_id, position) VALUES (%s, %s)",
                     (cand_id, position)
                 )
         conn.commit()
@@ -176,8 +176,8 @@ def admin_dashboard():
         # Left join guarantees candidates with 0 votes are listed
         query = """
             SELECT c.id, c.name, c.class, c.position, c.symbol_image, COUNT(v.id) AS votes
-            FROM candidates c
-            LEFT JOIN votes v ON c.id = v.candidate_id
+            FROM candidates1 c
+            LEFT JOIN votes1 v ON c.id = v.candidate_id
             GROUP BY c.id
             ORDER BY c.position, votes DESC, c.name
         """
@@ -205,7 +205,7 @@ def admin_dashboard():
         # Calculate Total Votes Cast (representing the total number of ballot sheets processed)
         # Using the first position (SPL) since every ballot requires this selection
         total_votes_res = database.execute_read(
-            "SELECT COUNT(*) as count FROM votes WHERE position = %s",
+            "SELECT COUNT(*) as count FROM votes1 WHERE position = %s",
             (POSITIONS[0],),
             fetch_one=True
         )
@@ -235,7 +235,7 @@ def admin_dashboard():
 @admin_required
 def admin_candidates():
     try:
-        candidates = database.execute_read("SELECT * FROM candidates ORDER BY position, name")
+        candidates = database.execute_read("SELECT * FROM candidates1 ORDER BY position, name")
     except Exception as e:
         print(f"Error fetching candidates directory: {e}")
         candidates = []
@@ -297,7 +297,7 @@ def admin_add_candidate():
 
         try:
             database.execute_query(
-                "INSERT INTO candidates (name, class, position, symbol_image) VALUES (%s, %s, %s, %s)",
+                "INSERT INTO candidates1 (name, class, position, symbol_image) VALUES (%s, %s, %s, %s)",
                 (name, cand_class, position, symbol_image)
             )
             flash(f"Successfully registered candidate {name} for {position}.", "success")
@@ -312,7 +312,7 @@ def admin_add_candidate():
 @admin_required
 def admin_edit_candidate(candidate_id):
     # Retrieve current candidate profile
-    candidate = database.execute_read("SELECT * FROM candidates WHERE id = %s", (candidate_id,), fetch_one=True)
+    candidate = database.execute_read("SELECT * FROM candidates1 WHERE id = %s", (candidate_id,), fetch_one=True)
     if not candidate:
         flash("Candidate not found.", "error")
         return redirect(url_for('admin_candidates'))
@@ -336,7 +336,7 @@ def admin_edit_candidate(candidate_id):
 
         try:
             database.execute_query(
-                "UPDATE candidates SET name = %s, class = %s, position = %s, symbol_image = %s WHERE id = %s",
+                "UPDATE candidates1 SET name = %s, class = %s, position = %s, symbol_image = %s WHERE id = %s",
                 (name, cand_class, position, symbol_image, candidate_id)
             )
             flash(f"Successfully updated candidate {name}.", "success")
@@ -351,7 +351,7 @@ def admin_edit_candidate(candidate_id):
 @admin_required
 def admin_delete_candidate(candidate_id):
     try:
-        database.execute_query("DELETE FROM candidates WHERE id = %s", (candidate_id,))
+        database.execute_query("DELETE FROM candidates1 WHERE id = %s", (candidate_id,))
         flash("Candidate successfully deleted.", "success")
     except Exception as e:
         print(f"Error deleting candidate: {e}")
@@ -590,7 +590,7 @@ def admin_bulk_import():
                         symbol_image = get_default_logo_base64()
 
                     cur.execute(
-                        "INSERT INTO candidates (name, class, position, symbol_image) VALUES (%s, %s, %s, %s)",
+                        "INSERT INTO candidates1 (name, class, position, symbol_image) VALUES (%s, %s, %s, %s)",
                         (name, cand_class, canonical_position, symbol_image)
                     )
                     success_count += 1
@@ -625,8 +625,8 @@ def admin_export():
         # Fetch candidate vote stats
         query = """
             SELECT c.position, c.name, c.class, COUNT(v.id) AS votes
-            FROM candidates c
-            LEFT JOIN votes v ON c.id = v.candidate_id
+            FROM candidates1 c
+            LEFT JOIN votes1 v ON c.id = v.candidate_id
             GROUP BY c.id
             ORDER BY c.position, votes DESC, c.name
         """
@@ -689,7 +689,7 @@ def admin_export():
 def admin_reset_election():
     try:
         # Wipe all records from votes table
-        database.execute_query("DELETE FROM votes")
+        database.execute_query("DELETE FROM votes1")
         flash("The election has been successfully reset. All cast votes have been wiped.", "success")
     except Exception as e:
         print(f"Error resetting votes database: {e}")
